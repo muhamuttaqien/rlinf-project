@@ -74,6 +74,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint", default=None, help="Checkpoint global_step_N directory")
     parser.add_argument("--model-path", default=None, help="Pretrained/SFT model directory for baseline")
+    parser.add_argument("--checkpoint-guidance", choices=("positive", "no_guide"), default="positive",
+                        help="Guidance for loaded checkpoint: positive for RECAP, no_guide for data-only SFT")
     parser.add_argument("--suite", default="libero_10", choices=[
         "libero_spatial", "libero_object", "libero_goal", "libero_10", "libero_90",
     ], help="LIBERO evaluation task suite")
@@ -110,8 +112,10 @@ def main():
         cfg.actor.model.model_path = str(Path(args.model_path).expanduser().resolve())
     if not args.checkpoint:
         # An SFT baseline has not learned an "Advantage: positive" CFG prompt.
-        # Evaluate it with its original task instruction (no guidance).
         cfg.actor.model.openpi.guidance_type = "no_guide"
+    else:
+        # A loaded checkpoint can be either RECAP or the data-only SFT ablation.
+        cfg.actor.model.openpi.guidance_type = args.checkpoint_guidance
     model = get_model(cfg.actor.model)  # Load the correct checkpoint and LIBERO norm stats.
     if args.checkpoint:
         ckpt = Path(args.checkpoint).expanduser().resolve()
@@ -126,7 +130,7 @@ def main():
                 f"Missing: {incompatible.missing_keys[:8]}; "
                 f"Unexpected: {incompatible.unexpected_keys[:8]}"
             )
-        print(f"Loaded RECAP checkpoint: {weights_path}", flush=True)
+        print(f"Loaded fine-tuned checkpoint ({args.checkpoint_guidance}): {weights_path}", flush=True)
     else:
         print("Evaluating pretrained pi0.5 baseline", flush=True)
 
