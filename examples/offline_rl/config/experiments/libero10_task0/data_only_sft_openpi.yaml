@@ -1,7 +1,7 @@
+# @package _global_
 # Experiment B: no advantage conditioning, same expert+mixed rollout data and
 # model/optimizer hyperparameters as LIBERO-10 Task 0 RECAP Experiment C.
 # Runtime 3,000 optimizer steps, 500-step checkpoints.
-# @package _global_
 defaults:
 - /model/pi0_5@actor.model
 - /hybrid_engines/fsdp@actor.fsdp_config
