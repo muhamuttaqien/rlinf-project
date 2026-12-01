@@ -173,6 +173,7 @@ class OpenPi0Config(Pi0Config):
     unconditional_prob: float = 0.3
     guidance_type: str = "positive"
     positive_only_conditional: bool = False
+    data_only_sft: bool = False  # Ablation: train with task prompt, no advantage labels/CFG
 
     def __post_init__(self):
         if self.guidance_type not in _VALID_GUIDANCE_TYPES:
@@ -484,6 +485,30 @@ class OpenPi0ForCFGActionPrediction(BasePolicy, PI0Pytorch):
             negative_guidance_lang_masks,
             state,
         ) = self._preprocess_observation(observation, train=True)
+
+        if self.config.data_only_sft:
+            # Controlled ablation: identical observations, actions, mixture and
+            # flow-matching loss, but never consult advantages or CFG prompts.
+            # Use the *original task instruction* for every example.
+            actions = actions.to(device, dtype=torch.float32)
+            time = kwargs.get("time")
+            if time is None:
+                time = self.sample_time(actions.shape[0], device)
+            noise = kwargs.get("noise")
+            if noise is None:
+                noise = self.sample_noise(actions.shape, device)
+            flow_loss, _ = self._compute_flow_losses(
+                images=images,
+                img_masks=img_masks,
+                state=state,
+                actions=actions,
+                lang_tokens=lang_tokens,
+                lang_masks=lang_masks,
+                device=device,
+                time=time,
+                noise=noise,
+            )
+            return flow_loss, {"data_only_sft": 1.0}
 
         if "advantage" in data:
             advantage = data["advantage"].to(device)
