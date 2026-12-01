@@ -229,12 +229,21 @@ class FSDPCfgWorker(FSDPSftWorker):
             # Expert demonstrations are always positive. Rollouts require
             # the actual advantage labels computed in SIM-5.
             is_sft = str(ds_config.get("type", "rollout")).lower() == "sft"
+            # Data-only SFT retains the exact same dataset mixture and actions
+            # but does not read SIM-5 labels. The wrapper's dummy label is
+            # ignored by the model when data_only_sft=True.
+            data_only_sft = bool(openpi_cfg.get("data_only_sft", False))
             advantages_lookup = (
-                None if is_sft
+                None if is_sft or data_only_sft
                 else self._load_advantages_lookup(data_path, advantage_tag)
             )
             if self._rank == 0:
-                if is_sft:
+                if data_only_sft:
+                    self.log_info(
+                        f"Data-only SFT: all {len(base_dataset)} "
+                        "samples included without advantage-conditioned training"
+                    )
+                elif is_sft:
                     self.log_info(
                         f"Expert SFT dataset: all {len(base_dataset)} "
                         "samples labeled positive"
@@ -254,7 +263,7 @@ class FSDPCfgWorker(FSDPSftWorker):
                 base_dataset=base_dataset,
                 transformed_dataset=transformed_dataset,
                 advantages_lookup=advantages_lookup,
-                force_positive=is_sft,
+                force_positive=is_sft or data_only_sft,
             )
 
             datasets_with_weights.append((final_dataset, weight))
