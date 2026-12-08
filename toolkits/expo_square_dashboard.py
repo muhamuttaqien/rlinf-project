@@ -60,7 +60,9 @@ def load_expo_payload(root: Path = EXPO_ROOT) -> dict:
                     curves.append({"step": int(step), "return": ret, "length": length})
         curves = sorted(curves, key=lambda row: row["step"])[:5000]
     recorded = load_recorded_evaluation(root)
+    failure_gallery = load_failure_gallery(root)
     return {
+        "failure_gallery": failure_gallery,
         "recorded": recorded,
         "available": True,
         "benchmark": "Robomimic", "task": "Square", "algorithm": "EXPO",
@@ -150,3 +152,57 @@ def get_recorded_video(number: int, root: Path = EXPO_ROOT) -> Path | None:
         return None
     path = (Path(root) / RECORDED_DIR / "videos" / f"episode_{number:03d}.mp4").resolve()
     return path
+
+
+FAILURE_DIR = "failure_gallery"
+
+
+def load_failure_gallery(root: Path = EXPO_ROOT) -> dict:
+    """Load authentic failures and complete attempt count; reject unsafe paths."""
+    folder = Path(root) / FAILURE_DIR
+    meta_path = folder / "summary.json"
+    csv_path = folder / "failures.csv"
+    if not meta_path.is_file() or not csv_path.is_file():
+        return {"available": False, "message": "No EXPO failure gallery recorded yet"}
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    required = {"algorithm": "EXPO", "benchmark": "Robomimic", "task": "Square",
+                "checkpoint_step": 500000, "purpose": "failure_diagnosis_selected"}
+    if any(meta.get(k) != v for k, v in required.items()):
+        raise ValueError("EXPO failure gallery identity mismatch")
+    with csv_path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    if len(rows) > 100 or len(rows) != int(meta.get("failures", -1)):
+        raise ValueError("Failure gallery count mismatch")
+    if not 0 <= int(meta["attempts"]) <= int(meta["max_attempts"]):
+        raise ValueError("Invalid failure-gallery attempt count")
+    accepted = []
+    for i, row in enumerate(rows, 1):
+        if int(row["failure"]) != i or int(row["success"]) or int(row["native_success"]):
+            raise ValueError(f"Invalid genuine-failure record #{i}")
+        name = f"failure_{i:03d}.mp4"
+        rel = Path(row["video"])
+        if rel.parts != ("videos", name):
+            raise ValueError("Invalid EXPO failure video path")
+        video = (folder / rel).resolve()
+        if not video.is_relative_to(folder.resolve()) or not video.is_file() or video.stat().st_size == 0:
+            raise ValueError(f"Missing EXPO failure recording #{i}")
+        accepted.append({
+            "episode": i, "attempt": int(row["attempt"]), "seed": int(row["seed"]),
+            "return": _finite(row["return"]), "length": int(row["length"]),
+            "success": 0, "native_success": 0,
+            "video_url": f"/media/expo-failure/{i}",
+        })
+    return {
+        "available": True, "selected": True, "attempts": int(meta["attempts"]),
+        "failures": len(accepted),
+        "target_failures": int(meta["target_failures"]),
+        "episode_rows": accepted,
+        "message": "Purposefully selected authentic failures, not an unbiased evaluation"
+    }
+
+
+def get_failure_video(number: int, root: Path = EXPO_ROOT) -> Path | None:
+    data = load_failure_gallery(root)
+    if not data["available"] or number < 1 or number > data["failures"]:
+        return None
+    return (Path(root) / FAILURE_DIR / "videos" / f"failure_{number:03d}.mp4").resolve()
