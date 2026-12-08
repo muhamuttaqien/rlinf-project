@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07090c">
+<title>EXPO | Robomimic Square · SIM-7 Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#07090c;--panel:#11161d;--panel2:#171f2a;--border:#293342;--txt:#edf3f8;--muted:#9aabba;--green:#58d9b0;--red:#fb8a91;--blue:#8bb8f6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:1450px;margin:auto;padding:25px 30px 60px}header{display:flex;justify-content:space-between;gap:16px;align-items:center;border-bottom:1px solid var(--border);padding-bottom:18px}.brand{font-size:16px;font-weight:750;letter-spacing:.04em}a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.small{font-size:12px;color:var(--muted)}.eyebrow{font-size:11px;color:var(--blue);font-weight:750;letter-spacing:.15em;text-transform:uppercase;margin:25px 0 6px}h1{font-size:29px;letter-spacing:-.035em;margin:0 0 9px}h2{font-size:16px;margin:0 0 12px}p{margin:6px 0 14px;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:26px 0}.metric,.panel{border:1px solid var(--border);background:var(--panel);border-radius:14px;padding:20px;min-width:0}.metric label{color:var(--muted);display:block;text-transform:uppercase;font-size:10px;font-weight:750;letter-spacing:.1em}.metric b{font-size:30px;letter-spacing:-.04em;display:block;margin-top:4px}.metric b.primary{color:var(--green)}.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}.chart{height:300px;width:100%;display:block}.note{background:#171c25;border:1px solid var(--border);padding:14px 16px;border-radius:10px;color:var(--muted);font-size:12px;margin-top:15px}.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.dot{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:3px;background:var(--green)}.dot.bad{background:var(--red)}.outcomes{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:6px;margin-top:18px}.outcome{border-radius:5px;background:#254d41;height:27px;color:#d4f4e7;display:grid;place-items:center;font-size:10px;font-weight:650}.outcome.bad{background:#62323a;color:#ffe1e4}.detail{font-size:12px;color:var(--muted);margin-top:12px;min-height:20px}.table{width:100%;border-collapse:collapse;font-size:12px}.table td,.table th{border-bottom:1px solid var(--border);text-align:left;padding:9px 4px}.table td:last-child,.table th:last-child{text-align:right}.table th{color:var(--muted);font-weight:600}.empty{color:var(--muted);font-size:13px;padding:22px}.footer{margin-top:24px;color:var(--muted);font-size:12px}@media(max-width:1050px){.metrics{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.outcomes{grid-template-columns:repeat(10,1fr)}}@media(max-width:560px){main{padding:16px}.metrics{gap:9px}.metric{padding:14px}.metric b{font-size:24px}.outcomes{grid-template-columns:repeat(10,1fr)}}
+</style></head>
+<body><main>
+<header><div class="brand">ROBOT LEARNING · SIM-7 <span class="small">/ EXPO</span></div><a href="/">← LIBERO SFT / RECAP Dashboard</a></header>
+<div class="eyebrow">Independent benchmark · Robomimic</div>
+<h1>EXPO · Square nut assembly</h1>
+<p>Original EXPO algorithm · 500,000 environment steps · proficient-human demonstrations · final checkpoint evaluation.</p>
+<div class="metrics">
+<section class="metric"><label>Success rate</label><b id="success" class="primary">—</b><span id="successSub" class="small">Final checkpoint</span></section>
+<section class="metric"><label>Mean episode return</label><b id="meanReturn">—</b><span class="small">Sparse reward</span></section>
+<section class="metric"><label>Mean episode length</label><b id="length">—</b><span class="small">Simulation steps</span></section>
+<section class="metric"><label>Checkpoint</label><b id="checkpoint">—</b><span class="small">Training environment steps</span></section>
+</div>
+<div class="grid">
+<section class="panel"><h2>Evaluation learning curve</h2><p class="small">Mean evaluation return by training step (from original offline WandB history).</p><canvas id="curve" class="chart"></canvas><div id="curveEmpty" class="empty" hidden>Learning curve unavailable. Place history.csv in the EXPO run directory.</div></section>
+<section class="panel"><h2>Evaluation protocol</h2><table class="table"><tbody>
+<tr><td>Algorithm</td><td>EXPO original</td></tr><tr><td>Environment</td><td>Robomimic · Square</td></tr><tr><td>Dataset</td><td>Proficient human (PH)</td></tr><tr><td>Training seed</td><td id="seed">—</td></tr><tr><td>Evaluation episodes</td><td id="episodes">—</td></tr><tr><td>Success criterion</td><td>Sparse return &gt; 0</td></tr><tr><td>Videos</td><td>Not recorded</td></tr></tbody></table>
+<div class="note">Benchmarks are separate: the EXPO Square result cannot be ranked directly against LIBERO SFT/RECAP success rates.</div></section>
+</div>
+<section class="panel" style="margin-top:16px"><h2>Per-episode outcomes</h2><div class="legend"><span><i class="dot"></i>Success</span><span><i class="dot bad"></i>Failure</span><span>Choose an episode to inspect its metrics</span></div><div id="outcomes" class="outcomes"></div><div id="episodeDetail" class="detail">—</div></section>
+<section class="panel" style="margin-top:16px"><h2>Research interpretation and limitations</h2>
+<p>The final 100-episode evaluation measures the same trained policy checkpoint, not independent training seeds. Success is inferred from positive sparse reward. An unusually large late-stage edit actor loss requires further numerical investigation, despite strong evaluation performance.</p>
+<p>Data source: evaluation_100/summary.json, evaluation_100/episodes.csv, and history.csv stored under /data1/Muttaqien/expo_runs/square_full_500k. This page does not run simulation or load model checkpoints.</p></section>
+<div class="footer">Read-only local research dashboard · access through authenticated SSH tunnel.</div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function number(n,d=2){return Number.isFinite(n)?Number(n).toFixed(d):'—'}
+function draw(points){
+ const canvas=$('curve'),dpr=Math.min(window.devicePixelRatio||1,2),rect=canvas.getBoundingClientRect();
+ const w=Math.max(300,rect.width),h=300;canvas.width=Math.round(w*dpr);canvas.height=h*dpr;
+ const c=canvas.getContext('2d');c.scale(dpr,dpr);c.clearRect(0,0,w,h);
+ if(!points.length){$('curveEmpty').hidden=false;return;}
+ $('curveEmpty').hidden=true;
+ const pad={l:46,r:15,t:14,b:35},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;
+ const minX=Math.min(...points.map(p=>p.step)),maxX=Math.max(...points.map(p=>p.step));
+ const maxV=Math.max(1,...points.map(p=>p.return)),minV=Math.min(0,...points.map(p=>p.return));
+ const x=v=>pad.l+(maxX===minX?.5:(v-minX)/(maxX-minX))*pw;
+ const y=v=>pad.t+ph-(v-minV)/(maxV-minV||1)*ph;
+ c.font='11px system-ui';c.textAlign='right';c.fillStyle='#91a3b7';c.lineWidth=1;
+ for(let i=0;i<=4;i++){const v=minV+(maxV-minV)*i/4;const yy=y(v);c.strokeStyle='#2c3541';c.beginPath();c.moveTo(pad.l,yy);c.lineTo(w-pad.r,yy);c.stroke();c.fillText(number(v,2),pad.l-8,yy+4);}
+ c.textAlign='center';for(let i=0;i<=4;i++){const v=minX+(maxX-minX)*i/4;c.fillText(Math.round(v/1000)+'k',x(v),h-11);}
+ c.strokeStyle='#58d9b0';c.lineWidth=2.5;c.beginPath();
+ points.forEach((p,i)=>i?c.lineTo(x(p.step),y(p.return)):c.moveTo(x(p.step),y(p.return)));c.stroke();
+ if(points.length<120){for(const p of points){c.beginPath();c.arc(x(p.step),y(p.return),2.8,0,2*Math.PI);c.fillStyle='#58d9b0';c.fill();}}
+}
+let curve=[];
+async function run(){
+ try{
+ const response=await fetch('/api/expo-square',{cache:'no-store'});if(!response.ok)throw new Error('HTTP '+response.status);
+ const d=await response.json();if(!d.available)throw new Error(d.message||'EXPO data unavailable');
+ $('success').textContent=number(100*d.success_rate,0)+'%';$('successSub').textContent=d.successes+' / '+d.episodes+' successful episodes';
+ $('meanReturn').textContent=number(d.mean_return,3);$('length').textContent=number(d.mean_length,2);
+ $('checkpoint').textContent=(d.checkpoint_step/1000)+'k';$('seed').textContent=d.training_seed;$('episodes').textContent=d.episodes;
+ curve=d.learning_curve||[];draw(curve);
+ const outcomes=$('outcomes');outcomes.replaceChildren();
+ d.episode_rows.forEach(ep=>{const b=document.createElement('button');b.className='outcome'+(ep.success?'':' bad');b.type='button';b.textContent=ep.episode;b.title='Episode '+ep.episode;b.addEventListener('click',()=>{$('episodeDetail').textContent='Episode '+ep.episode+' · '+(ep.success?'Success':'Failure')+' · Return '+number(ep.return,2)+' · Length '+number(ep.length,0)+' steps';});outcomes.appendChild(b);});
+ $('episodeDetail').textContent='Choose one of '+d.episodes+' recorded evaluation episodes.';
+ }catch(e){$('episodeDetail').textContent='EXPO data could not load: '+e.message;$('curveEmpty').hidden=false;$('curveEmpty').textContent=e.message;}
+}
+window.addEventListener('resize',()=>draw(curve));run();
+</script></body></html>
