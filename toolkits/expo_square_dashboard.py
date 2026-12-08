@@ -59,7 +59,9 @@ def load_expo_payload(root: Path = EXPO_ROOT) -> dict:
                 if step is not None and ret is not None:
                     curves.append({"step": int(step), "return": ret, "length": length})
         curves = sorted(curves, key=lambda row: row["step"])[:5000]
+    recorded = load_recorded_evaluation(root)
     return {
+        "recorded": recorded,
         "available": True,
         "benchmark": "Robomimic", "task": "Square", "algorithm": "EXPO",
         "checkpoint_step": int(summary["checkpoint_step"]),
@@ -79,3 +81,72 @@ def load_expo_payload(root: Path = EXPO_ROOT) -> dict:
             "Late-stage edit_actor_loss was unusually large and needs numerical investigation."
         ],
     }
+
+
+RECORDED_DIR = "recorded_evaluation_100"
+
+
+def load_recorded_evaluation(root: Path = EXPO_ROOT) -> dict:
+    """Validate a separate, newly filmed 100-episode evaluation."""
+    folder = Path(root) / RECORDED_DIR
+    summary_path = folder / "summary.json"
+    results_path = folder / "episodes.csv"
+    if not summary_path.is_file() or not results_path.is_file():
+        return {"available": False, "message": "Run the EXPO 100-episode recorder first."}
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if any(summary.get(k) != v for k, v in {
+        "algorithm": "EXPO", "benchmark": "Robomimic", "task": "Square", "checkpoint_step": 500000
+    }.items()):
+        raise ValueError("Recorded EXPO evaluation identity mismatch")
+    with results_path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    count = len(rows)
+    if not 1 <= count <= 1000 or count != int(summary.get("episodes", -1)):
+        raise ValueError("Recorded EXPO episode count mismatch")
+    recorded = []
+    successes = 0
+    for i, row in enumerate(rows, start=1):
+        if int(row["episode"]) != i:
+            raise ValueError(f"Unexpected EXPO episode index: {row['episode']}")
+        seed = int(row["seed"])
+        if seed != int(summary["evaluation_seed_start"]) + i - 1:
+            raise ValueError("Recorded episode seed does not match declared evaluation")
+        success = int(row["success"])
+        native = int(row["native_success"])
+        if success not in (0, 1) or native not in (0, 1):
+            raise ValueError("Invalid EXPO recorded success label")
+        name = f"episode_{i:03d}.mp4"
+        rel = Path(row["video"])
+        if rel.parts != ("videos", name):
+            raise ValueError("Unsafe or mismatched EXPO video filename")
+        video = (folder / rel).resolve()
+        if not video.is_file() or video.stat().st_size == 0:
+            raise ValueError(f"EXPO recording missing for episode {i}")
+        if not video.is_relative_to(folder.resolve()):
+            raise ValueError("EXPO video resolves outside its evaluation folder")
+        recorded.append({"episode": i, "seed": seed, "success": success,
+                         "native_success": native, "return": _finite(row["return"]),
+                         "length": int(row["length"]),
+                         "video_url": f"/media/expo/{i}"})
+        successes += success
+    if abs(successes/count - float(summary["success_rate"])) > 1e-5:
+        raise ValueError("Recorded EXPO success rate does not match summary")
+    return {
+        "available": True, "episodes": count, "successes": successes,
+        "success_rate": successes/count,
+        "native_success_rate": _finite(summary["native_success_rate"]),
+        "mean_return": _finite(summary["mean_return"]),
+        "mean_length": _finite(summary["mean_length"]),
+        "evaluation_seed_start": int(summary["evaluation_seed_start"]),
+        "camera": summary.get("camera", "agentview"),
+        "episode_rows": recorded,
+    }
+
+
+def get_recorded_video(number: int, root: Path = EXPO_ROOT) -> Path | None:
+    """Never serve media unless the complete manifest and files validate."""
+    data = load_recorded_evaluation(root)
+    if not data["available"] or number < 1 or number > data["episodes"]:
+        return None
+    path = (Path(root) / RECORDED_DIR / "videos" / f"episode_{number:03d}.mp4").resolve()
+    return path
