@@ -87,3 +87,48 @@ Use the isolated branch `branch-expo-square-dashboard` until locally validated. 
 3. The unexpectedly large edit actor loss is not yet explained.
 4. There is no comparable SAC baseline result here.
 5. Episode videos for EXPO have not been recorded.
+
+## Record 100 fresh evaluation videos (optional follow-on)
+
+The first 100-episode result (98 successes) was not recorded, so those exact
+trajectories **cannot be reconstructed from episode outcomes**. Use the same
+trained checkpoint to run a **new** 100-episode evaluation with video capture.
+This does not modify or train the checkpoint. Its new outcome CSV and summary
+must accompany its MP4s so no video is misrepresented as a prior episode.
+
+The recorder source lives at `toolkits/expo_square_record_videos.py` on the
+`branch-expo-square-dashboard` branch of RLinf; execute it using the **EXPO
+Python environment**, while keeping the EXPO repo as the current directory so
+`configs.expo_config` resolves to the original EXPO implementation.
+
+```bash
+source ~/expo-robomimic/bin/activate
+cd ~/Desktop/AIST-Tokyo/gamma/expo-robomimic
+export CUDA_VISIBLE_DEVICES=2
+export LD_LIBRARY_PATH="$HOME/.local/lib/expo-nvidia-590"
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export MUJOCO_GL=egl
+
+DASH="$HOME/Desktop/AIST-Tokyo/gamma/rlinf-project-expo-dashboard"
+export PYTHONPATH="$PWD:$DASH:${PYTHONPATH:-}"
+
+python -m toolkits.expo_square_record_videos \
+  --episodes 100 --seed 10000 \
+  --camera agentview --width 640 --height 480 --video-skip 2 \
+  2>&1 | tee /data1/Muttaqien/expo_runs/square_full_500k/video_recording.log
+```
+
+The `recorded_evaluation_100` directory must be empty/nonexistent before
+starting. It will contain `videos/episode_001.mp4` through
+`episode_100.mp4`, `episodes.csv`, and finally `summary.json` once all
+episodes succeed in recording. The final summary also reports the simulator's
+native task-success rate separately from sparse reward success.
+
+Restart the read-only SIM-7 server after pulling the dashboard branch. Visit
+`/expo` and select **Recorded run (with videos)** to click individual
+episodes, play/seek videos, and navigate previous/next. Original 98/100 outcomes
+remain accessible using **Original 98/100 run (no videos)**.
+
+This is a *new evaluation* whose success/failure episode numbering may differ
+from the original evaluation; for example, original failures 63 and 78 must not
+be claimed to correspond to newly recorded failures.
