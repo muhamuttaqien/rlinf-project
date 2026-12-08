@@ -37,11 +37,11 @@
 </div>
 <video id="expoVideo" class="video-player" controls playsinline preload="metadata" hidden></video>
 <div class="video-empty" id="videoEmpty">No EXPO videos recorded yet. Run the separate 100-episode video evaluation.</div>
-<p class="video-caption" id="videoCaption">Recorded episodes are a new evaluation and may have different outcomes from the original 98/100 run.</p>
+<p class="video-caption" id="videoCaption">Original and recorded evaluation statistics are unchanged. Failure gallery is intentionally selected and must not be used to calculate success rate.</p>
 </section>
 <section class="panel" style="margin-top:16px">
 <h2>Per-episode outcomes</h2>
-<div class="view-toggle"><button id="showRecorded" aria-pressed="false" type="button">Recorded run (with videos)</button><button id="showOriginal" aria-pressed="true" type="button">Original 98/100 run (no videos)</button></div>
+<div class="view-toggle"><button id="showRecorded" aria-pressed="false" type="button">Recorded run (with videos)</button><button id="showFailures" aria-pressed="false" type="button">Failure gallery (selected examples)</button><button id="showOriginal" aria-pressed="true" type="button">Original 98/100 run (no videos)</button></div>
 <div class="legend"><span><i class="dot"></i>Success</span><span><i class="dot bad"></i>Failure</span><span>Click a recorded episode to watch its actual video</span></div>
 <div id="outcomes" class="outcomes"></div><div id="episodeDetail" class="detail">—</div></section>
 <section class="panel" style="margin-top:16px"><h2>Research interpretation and limitations</h2>
@@ -72,19 +72,19 @@ function draw(points){
  if(points.length<120){for(const p of points){c.beginPath();c.arc(x(p.step),y(p.return),2.8,0,2*Math.PI);c.fillStyle='#58d9b0';c.fill();}}
 }
 let curve=[];
-let originalRows=[], recordedRows=[], mode='original', selected=1;
+let originalRows=[], recordedRows=[], failureRows=[], mode='original', selected=1;
 const video=$('expoVideo');
 function chooseEpisode(n){
- const rows=mode==='recorded'?recordedRows:originalRows;
+ const rows=mode==='recorded'?recordedRows:(mode==='failures'?failureRows:originalRows);
  if(!rows.length)return;
  selected=Math.max(1,Math.min(rows.length,n));
  const ep=rows[selected-1];
  document.querySelectorAll('.outcome').forEach(b=>b.classList.toggle('chosen',Number(b.dataset.episode)===selected));
  $('episodeDetail').textContent='Episode '+ep.episode+' · '+(ep.success?'Success':'Failure')+' · Return '+number(ep.return,2)+' · Length '+number(ep.length,0)+' steps';
- if(mode==='recorded'&&ep.video_url){
+ if((mode==='recorded'||mode==='failures')&&ep.video_url){
    video.pause();video.src=ep.video_url;video.load();video.hidden=false;$('videoEmpty').hidden=true;
-   $('videoEpisodeLabel').textContent='Episode '+ep.episode+' / '+rows.length;
-   $('videoCaption').textContent='Recorded episode '+ep.episode+' · seed '+ep.seed+' · '+(ep.native_success?'Task success':'Task not completed')+' · return '+number(ep.return,2);
+   $('videoEpisodeLabel').textContent=(mode==='failures'?'Failure ':'Episode ')+ep.episode+' / '+rows.length;
+   $('videoCaption').textContent=(mode==='failures'?'Genuine failure · attempt '+ep.attempt:'Recorded episode '+ep.episode)+' · seed '+ep.seed+' · '+(ep.native_success?'Task success':'Task not completed')+' · return '+number(ep.return,2);
    $('prevVideo').disabled=selected<=1;$('nextVideo').disabled=selected>=rows.length;
  }else{
    video.pause();video.removeAttribute('src');video.load();video.hidden=true;
@@ -97,15 +97,17 @@ function chooseEpisode(n){
 }
 function showMode(which){
  if(which==='recorded'&&!recordedRows.length)return;
+ if(which==='failures'&&!failureRows.length)return;
  mode=which;
  $('showRecorded').setAttribute('aria-pressed',String(which==='recorded'));
+ $('showFailures').setAttribute('aria-pressed',String(which==='failures'));
  $('showOriginal').setAttribute('aria-pressed',String(which==='original'));
- const rows=which==='recorded'?recordedRows:originalRows;
+ const rows=which==='recorded'?recordedRows:(which==='failures'?failureRows:originalRows);
  const target=$('outcomes');target.replaceChildren();
  rows.forEach(ep=>{
    const b=document.createElement('button');b.className='outcome'+(ep.success?'':' bad');
    b.dataset.episode=ep.episode;b.type='button';b.textContent=ep.episode;
-   b.title='Episode '+ep.episode+(which==='recorded'?' · watch recorded video':' · metrics only');
+   b.title='Episode '+ep.episode+((which==='recorded'||which==='failures')?' · watch authentic video':' · metrics only');
    b.addEventListener('click',()=>chooseEpisode(ep.episode));target.appendChild(b);
  });
  chooseEpisode(1);
@@ -114,6 +116,7 @@ $('prevVideo').addEventListener('click',()=>chooseEpisode(selected-1));
 $('nextVideo').addEventListener('click',()=>chooseEpisode(selected+1));
 $('videoSpeed').addEventListener('change',e=>video.playbackRate=Number(e.target.value));
 $('showRecorded').addEventListener('click',()=>showMode('recorded'));
+$('showFailures').addEventListener('click',()=>showMode('failures'));
 $('showOriginal').addEventListener('click',()=>showMode('original'));
 async function run(){
  try{
@@ -125,6 +128,11 @@ async function run(){
  curve=d.learning_curve||[];draw(curve);
  originalRows=d.episode_rows||[];
  recordedRows=d.recorded&&d.recorded.available?d.recorded.episode_rows:[];
+ failureRows=d.failure_gallery&&d.failure_gallery.available?d.failure_gallery.episode_rows:[];
+ if(failureRows.length){
+   const g=d.failure_gallery;
+   $('showFailures').textContent='Failure gallery ('+g.failures+' from '+g.attempts+' trials)';
+ }else $('showFailures').disabled=true;
  if(recordedRows.length){
    const r=d.recorded;
    $('recordedSummary').textContent='New filmed evaluation: '+r.successes+' / '+r.episodes+' successes ('+number(100*r.success_rate,1)+'%), mean length '+number(r.mean_length,2)+' steps. Separate from original 98/100.';
@@ -133,7 +141,7 @@ async function run(){
    $('recordedSummary').textContent='Video recording has not been completed. Original 98/100 results remain available.';
    $('showRecorded').disabled=true;
  }
- showMode(recordedRows.length?'recorded':'original');
+ showMode(failureRows.length?'failures':(recordedRows.length?'recorded':'original'));
  }catch(e){$('episodeDetail').textContent='EXPO data could not load: '+e.message;$('curveEmpty').hidden=false;$('curveEmpty').textContent=e.message;}
 }
 window.addEventListener('resize',()=>draw(curve));run();
