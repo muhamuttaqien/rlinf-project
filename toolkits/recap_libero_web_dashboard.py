@@ -27,6 +27,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from toolkits.expo_square_dashboard import HTML_FILE as EXPO_HTML_FILE, load_expo_payload
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = REPO_ROOT / "logs/cfg_rl/recap_sim7_value_comparison_20episodes"
 DEFAULT_SIDECAR = Path(
@@ -447,6 +449,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path in ("/", "/index.html"):
                 return self._send(200, HTML_FILE.read_bytes(), "text/html; charset=utf-8", head)
+            if path in ("/expo", "/expo/"):
+                return self._send(200, EXPO_HTML_FILE.read_bytes(), "text/html; charset=utf-8", head)
+            if path == "/api/expo-square":
+                return self._json(load_expo_payload(), head=head)
             if path == "/favicon.ico":
                 return self._send(204, b"", "image/x-icon", head)
             collection = getattr(self.server, "collection", None)
