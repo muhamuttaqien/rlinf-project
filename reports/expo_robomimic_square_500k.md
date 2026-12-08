@@ -132,3 +132,43 @@ remain accessible using **Original 98/100 run (no videos)**.
 This is a *new evaluation* whose success/failure episode numbering may differ
 from the original evaluation; for example, original failures 63 and 78 must not
 be claimed to correspond to newly recorded failures.
+
+## Authentic failure video gallery
+
+A trained policy with ~98–100% success may produce no failures in a 100-episode
+filmed run. To diagnose failure behavior without fabricating it, use the
+**failure-only gallery**. This samples additional episodes with the unchanged
+500k checkpoint and records up to three *actual* failures; it does not force
+failures, add noise, or relabel successes. Each attempted episode is written
+to `attempts.csv`; only failing videos are retained. Because the gallery is
+intentionally selected, **never report its failure fraction as an unbiased
+success/failure rate**. Results from the original 98/100 and independent
+100-video run are untouched.
+
+```bash
+# First update the dashboard worktree with the branch changes.
+cd ~/Desktop/AIST-Tokyo/gamma/rlinf-project-expo-dashboard
+git fetch origin branch-expo-square-dashboard
+git switch --detach origin/branch-expo-square-dashboard
+
+# Run using EXPO's Python and source repository.
+source ~/expo-robomimic/bin/activate
+cd ~/Desktop/AIST-Tokyo/gamma/expo-robomimic
+export CUDA_VISIBLE_DEVICES=2
+export LD_LIBRARY_PATH="$HOME/.local/lib/expo-nvidia-590"
+export XLA_PYTHON_CLIENT_PREALLOCATE=false
+export MUJOCO_GL=egl
+export PYTHONPATH="$PWD:$HOME/Desktop/AIST-Tokyo/gamma/rlinf-project-expo-dashboard:${PYTHONPATH:-}"
+
+python -m toolkits.expo_square_collect_failures \
+    --target-failures 3 --max-attempts 500 --seed 10100 \
+    --camera agentview --width 640 --height 480 --video-skip 2 \
+    2>&1 | tee /data1/Muttaqien/expo_runs/square_full_500k/failure_gallery.log
+```
+
+On completion, `failure_gallery/summary.json`, `attempts.csv`,
+`failures.csv`, and numbered MP4s in `failure_gallery/videos` will exist.
+The EXPO dashboard has a **Failure gallery (selected examples)** tab and
+serves videos via `/media/expo-failure/<index>`. Restart the dashboard
+server to load new Python/HTML code. If no failure occurs within the cap,
+the gallery correctly contains zero failures; it must never fake one.
