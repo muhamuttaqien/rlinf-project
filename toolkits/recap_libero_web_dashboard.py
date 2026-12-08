@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from toolkits.expo_square_dashboard import HTML_FILE as EXPO_HTML_FILE, load_expo_payload
+from toolkits.expo_square_dashboard import HTML_FILE as EXPO_HTML_FILE, load_expo_payload, get_recorded_video
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = REPO_ROOT / "logs/cfg_rl/recap_sim7_value_comparison_20episodes"
@@ -380,11 +380,14 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, data: dict, status: int = 200, head: bool = False):
         self._send(status, json.dumps(data, allow_nan=False, separators=(",", ":")).encode("utf-8"), head=head)
 
-    def _media(self, policy: str, number: int, *, head: bool = False, experiment: Experiment | None = None):
-        experiment = experiment or self.experiment
-        if number < 1 or number > len(experiment.rows):
-            return self._json({"error": "Episode not found"}, 404, head)
-        video = experiment.rows[number - 1][f"{policy}_video"]
+    def _media(self, policy: str, number: int, *, head: bool = False, experiment: Experiment | None = None, video_override: Path | None = None):
+        if video_override is None:
+            experiment = experiment or self.experiment
+            if number < 1 or number > len(experiment.rows):
+                return self._json({"error": "Episode not found"}, 404, head)
+            video = experiment.rows[number - 1][f"{policy}_video"]
+        else:
+            video = video_override
         try:
             filesize = video.stat().st_size
         except OSError:
@@ -453,6 +456,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, EXPO_HTML_FILE.read_bytes(), "text/html; charset=utf-8", head)
             if path == "/api/expo-square":
                 return self._json(load_expo_payload(), head=head)
+            if path.startswith("/media/expo/"):
+                filmed = re.fullmatch(r"/media/expo/([1-9][0-9]{0,2})", path)
+                if not filmed:
+                    return self._json({"error": "Unknown EXPO media path"}, 404, head)
+                number = int(filmed.group(1))
+                video = get_recorded_video(number)
+                if video is None:
+                    return self._json({"error": "Recorded EXPO video unavailable"}, 404, head)
+                return self._media("expo", number, head=head, video_override=video)
             if path == "/favicon.ico":
                 return self._send(204, b"", "image/x-icon", head)
             collection = getattr(self.server, "collection", None)
