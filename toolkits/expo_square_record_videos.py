@@ -153,7 +153,9 @@ def record(args):
                 print(f"Episode {idx}/{args.episodes} seed={seed} return={episode_return:.3f} "
                       f"steps={steps} native_success={int(task_success)}", flush=True)
     finally:
-        env.close()
+        close = getattr(env, "close", None)
+        if callable(close):
+            close()
 
     summary = {
         "algorithm": "EXPO",
