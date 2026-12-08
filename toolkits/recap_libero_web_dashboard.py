@@ -27,7 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from toolkits.expo_square_dashboard import HTML_FILE as EXPO_HTML_FILE, load_expo_payload, get_recorded_video
+from toolkits.expo_square_dashboard import HTML_FILE as EXPO_HTML_FILE, load_expo_payload, get_recorded_video, get_failure_video
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = REPO_ROOT / "logs/cfg_rl/recap_sim7_value_comparison_20episodes"
@@ -464,6 +464,15 @@ class Handler(BaseHTTPRequestHandler):
                 video = get_recorded_video(number)
                 if video is None:
                     return self._json({"error": "Recorded EXPO video unavailable"}, 404, head)
+                return self._media("expo", number, head=head, video_override=video)
+            if path.startswith("/media/expo-failure/"):
+                filmed_failure = re.fullmatch(r"/media/expo-failure/([1-9][0-9]{0,2})", path)
+                if not filmed_failure:
+                    return self._json({"error": "Unknown EXPO failure media path"}, 404, head)
+                number = int(filmed_failure.group(1))
+                video = get_failure_video(number)
+                if video is None:
+                    return self._json({"error": "EXPO failure video unavailable"}, 404, head)
                 return self._media("expo", number, head=head, video_override=video)
             if path == "/favicon.ico":
                 return self._send(204, b"", "image/x-icon", head)
