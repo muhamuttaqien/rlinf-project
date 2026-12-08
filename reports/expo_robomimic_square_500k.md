@@ -32,7 +32,7 @@
 
 The experiment used an independently isolated EXPO repository and Python environment, and stored outputs on /data1 rather than mixing with RLinf training runs.
 
-## Final held-out rollout evaluation
+## Final independent rollout evaluation
 
 The saved final checkpoint was restored and evaluated through the upstream EXPO `QueueTrajSampler` and `SamplerPolicy` path. The reported evaluation uses positive sparse episode return as the binary success proxy.
 
